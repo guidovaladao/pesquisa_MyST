@@ -3,81 +3,90 @@ title: Relatório de Andamento
 ---
 
 ## Olá, Tiago!
-Este é o site onde os resultados e o status das simulações são atualizados automaticamente em tempo real.
+Este é o painel onde o andamento das simulações no cluster é atualizado automaticamente em tempo real.
 
+```{raw} html
 <div id="painel-simulacoes">
-  <p>Carregando status das simulações no GISC...</p>
+  <p><em>Carregando status das simulações no GISC...</em></p>
 </div>
 
-<script>
-const GIST_URL = "https://api.github.com/gists/a45e291c4d0c01a3a9ee9de59a36f7a5";
+<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="display:none;" onload="
+(function() {
+  const GIST_URL = '[https://api.github.com/gists/a45e291c4d0c01a3a9ee9de59a36f7a5](https://api.github.com/gists/a45e291c4d0c01a3a9ee9de59a36f7a5)';
 
-async function atualizarTabela() {
-  try {
-    // O parâmetro ?t= evita que o navegador use cache antigo
-    const resposta = await fetch(`${GIST_URL}?t=${Date.now()}`);
-    const gist = await resposta.json();
-    
-    let linhasHTML = "";
-    let ultimaAtualizacao = "";
+  async function atualizarTabela() {
+    const container = document.getElementById('painel-simulacoes');
+    if (!container) return;
 
-    // Percorre todos os arquivos JSON dentro do Gist (ising, weiss, etc.)
-    for (const [nomeArquivo, arquivo] of Object.entries(gist.files)) {
-      if (!nomeArquivo.startsWith("status_") || !nomeArquivo.endsWith(".json")) continue;
-      
-      const dados = JSON.parse(arquivo.content);
-      ultimaAtualizacao = dados.ultima_atualizacao;
+    try {
+      const resposta = await fetch(GIST_URL + '?t=' + Date.now());
+      const gist = await resposta.json();
 
-      for (const [seed, info] of Object.entries(dados.simulacoes)) {
-        let badgeEstado = "⚪ Aguardando";
-        let detalhes = "-";
+      let linhasHTML = '';
+      let atualizacoes = [];
 
-        if (info.status === "Rodando") {
-          badgeEstado = "🟢 Rodando";
-          detalhes = `${info.executavel} (${info.tempo_decorrido} | CPU: ${info.cpu})`;
-        } else if (info.status === "Concluído") {
-          badgeEstado = "✅ Concluído";
-          detalhes = info.resultado;
+      const arquivos = Object.keys(gist.files).sort();
+
+      for (const nomeArquivo of arquivos) {
+        if (!nomeArquivo.startsWith('status_') || !nomeArquivo.endsWith('.json')) continue;
+
+        const dados = JSON.parse(gist.files[nomeArquivo].content);
+        atualizacoes.push(dados.maquina + ': ' + dados.ultima_atualizacao);
+
+        const seedsOrdenadas = Object.keys(dados.simulacoes).sort((a, b) => {
+          return parseInt(a) - parseInt(b);
+        });
+
+        for (const seed of seedsOrdenadas) {
+          const info = dados.simulacoes[seed];
+          let badgeEstado = '⚪ Aguardando';
+          let detalhes = '-';
+
+          if (info.status === 'Rodando') {
+            badgeEstado = '🟢 Rodando';
+            detalhes = '<code>' + info.executavel + '</code> &bull; Tempo: ' + info.tempo_decorrido + ' &bull; CPU: ' + info.cpu;
+          } else if (info.status === 'Concluído') {
+            badgeEstado = '✅ Concluído';
+            detalhes = info.resultado;
+          }
+
+          linhasHTML += '<tr>' +
+            '<td>' + dados.ilha + '</td>' +
+            '<td><code>' + seed + '</code></td>' +
+            '<td>' + dados.maquina + '</td>' +
+            '<td>' + badgeEstado + '</td>' +
+            '<td>' + detalhes + '</td>' +
+          '</tr>';
         }
-
-        linhasHTML += `
-          <tr>
-            <td>${dados.ilha}</td>
-            <td><code>${seed}</code></td>
-            <td>${dados.maquina}</td>
-            <td>${badgeEstado}</td>
-            <td>${detalhes}</td>
-          </tr>
-        `;
       }
+
+      if (!linhasHTML) {
+        container.innerHTML = '<p>Nenhuma simulação ativa ou concluída encontrada no momento.</p>';
+        return;
+      }
+
+      container.innerHTML =
+        '<table style=\'width:100%; border-collapse: collapse;\'>' +
+          '<thead>' +
+            '<tr>' +
+              '<th style=\'text-align:left;\'>Ilha (kt fixo)</th>' +
+              '<th style=\'text-align:left;\'>Semente</th>' +
+              '<th style=\'text-align:left;\'>Máquina / Servidor</th>' +
+              '<th style=\'text-align:left;\'>Estado</th>' +
+              '<th style=\'text-align:left;\'>Detalhes / Tempo</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + linhasHTML + '</tbody>' +
+        '</table>' +
+        '<p style=\'font-size: 0.85em; opacity: 0.75; margin-top: 10px;\'>' +
+          '<em>Última sincronização: ' + atualizacoes.join(' | ') + '</em>' +
+        '</p>';
+    } catch (erro) {
+      container.innerHTML = '<p>⚠️ Erro ao carregar os dados em tempo real do GitHub.</p>';
     }
-
-    document.getElementById("painel-simulacoes").innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th style="text-align:left">Ilha (kt fixo)</th>
-            <th style="text-align:left">Semente</th>
-            <th style="text-align:left">Máquina / Servidor</th>
-            <th style="text-align:left">Estado</th>
-            <th style="text-align:left">Detalhes / Tempo</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${linhasHTML}
-        </tbody>
-      </table>
-      <p style="font-size: 0.9em; opacity: 0.8;">
-        <em>Última sincronização automática: ${ultimaAtualizacao}</em>
-      </p>
-    `;
-  } catch (erro) {
-    document.getElementById("painel-simulacoes").innerHTML = 
-      "<p>⚠️ Não foi possível carregar os dados em tempo real.</p>";
   }
-}
 
-// Carrega ao abrir a página e atualiza a cada 60 segundos
-atualizarTabela();
-setInterval(atualizarTabela, 60000);
-</script>
+  atualizarTabela();
+  setInterval(atualizarTabela, 60000);
+})();
+">
