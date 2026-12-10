@@ -10,7 +10,7 @@ Este é o site onde os resultados e o status das simulações são atualizados a
 </div>
 
 <script>
-const GIST_URL = "https://api.github.com/gists/SEU_GIST_ID_AQUI";
+const GIST_URL = "https://api.github.com/gists/a45e291c4d0c01a3a9ee9de59a36f7a5";
 
 async function atualizarTabela() {
   try {
