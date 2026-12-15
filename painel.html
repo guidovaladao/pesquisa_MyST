@@ -161,9 +161,17 @@
         container.innerHTML = "<p>⚠️ Erro ao carregar os dados em tempo real do GitHub.</p>";
       }
     }
-
+    
+    ajustarAlturaIframe();
     atualizarTabela();
     setInterval(atualizarTabela, 60000);
+
+function ajustarAlturaIframe() {
+  if (window.frameElement) {
+    window.frameElement.style.height = (document.body.scrollHeight + 10) + "px";
+  }
+}
+    
   </script>
 </body>
 </html>
