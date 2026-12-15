@@ -1,4 +1,69 @@
-<script>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    :root {
+      --texto-principal: #1f2937;
+      --texto-secundario: #4b5563;
+      --borda-linha: rgba(0, 0, 0, 0.12);
+      --borda-cabecalho: rgba(0, 0, 0, 0.25);
+      --fundo-code: rgba(0, 0, 0, 0.07);
+    }
+
+    body.dark {
+      --texto-principal: #e5e7eb;
+      --texto-secundario: #9ca3af;
+      --borda-linha: rgba(255, 255, 255, 0.15);
+      --borda-cabecalho: rgba(255, 255, 255, 0.25);
+      --fundo-code: rgba(255, 255, 255, 0.1);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 4px;
+      color: var(--texto-principal);
+      background: transparent;
+      transition: color 0.2s ease;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--borda-linha);
+    }
+
+    th {
+      font-weight: 600;
+      border-bottom: 2px solid var(--borda-cabecalho);
+    }
+
+    code {
+      background: var(--fundo-code);
+      color: var(--texto-principal);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .rodape {
+      font-size: 12px;
+      color: var(--texto-secundario);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="painel-simulacoes"><em>Carregando status das simulações no GISC...</em></div>
+
+  <script>
     const GIST_ID = "a45e291c4d0c01a3a9ee9de59a36f7a5";
     const GIST_URL = "https://api.github.com/gists/" + GIST_ID;
     const CACHE_KEY = "painel_gisc_cache";
@@ -33,7 +98,7 @@
       if (!iframe) return;
 
       const alturaConteudo = document.body.scrollHeight;
-      if (alturaConteudo < 40) return; // Evita colapsar o iframe antes da tabela renderizar
+      if (alturaConteudo < 40) return;
 
       const altura = alturaConteudo + 16;
       iframe.style.display = "block";
@@ -56,6 +121,7 @@
     }
 
     function renderizarGist(gist) {
+      if (!gist || !gist.files) return;
       const container = document.getElementById("painel-simulacoes");
       let linhasHTML = "";
       let atualizacoes = [];
@@ -144,7 +210,6 @@
       }
     }
 
-    // Carrega imediatamente do cache local antes mesmo de buscar na rede
     try {
       const cacheSalvo = localStorage.getItem(CACHE_KEY);
       if (cacheSalvo) {
@@ -161,3 +226,5 @@
     atualizarTabela();
     setInterval(atualizarTabela, 120000);
   </script>
+</body>
+</html>
