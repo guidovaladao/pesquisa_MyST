@@ -1,71 +1,7 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>
-    :root {
-      --texto-principal: #1f2937;
-      --texto-secundario: #4b5563;
-      --borda-linha: rgba(0, 0, 0, 0.12);
-      --borda-cabecalho: rgba(0, 0, 0, 0.25);
-      --fundo-code: rgba(0, 0, 0, 0.07);
-    }
-
-    body.dark {
-      --texto-principal: #e5e7eb;
-      --texto-secundario: #9ca3af;
-      --borda-linha: rgba(255, 255, 255, 0.15);
-      --borda-cabecalho: rgba(255, 255, 255, 0.25);
-      --fundo-code: rgba(255, 255, 255, 0.1);
-    }
-
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      margin: 0;
-      padding: 4px;
-      color: var(--texto-principal);
-      background: transparent;
-      transition: color 0.2s ease;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--borda-linha);
-    }
-
-    th {
-      font-weight: 600;
-      border-bottom: 2px solid var(--borda-cabecalho);
-    }
-
-    code {
-      background: var(--fundo-code);
-      color: var(--texto-principal);
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 13px;
-    }
-
-    .rodape {
-      font-size: 12px;
-      color: var(--texto-secundario);
-      margin-top: 10px;
-    }
-  </style>
-</head>
-<body>
-  <div id="painel-simulacoes"><em>Carregando status das simulações no GISC...</em></div>
-
-  <script>
+<script>
     const GIST_ID = "a45e291c4d0c01a3a9ee9de59a36f7a5";
     const GIST_URL = "https://api.github.com/gists/" + GIST_ID;
+    let tabelaJaCarregada = false;
 
     function sincronizarTema() {
       let modoEscuro = false;
@@ -91,7 +27,7 @@
       });
     } catch (e) {}
 
-function ajustarAlturaIframe() {
+    function ajustarAlturaIframe() {
       const iframe = window.frameElement;
       if (!iframe) return;
 
@@ -119,8 +55,9 @@ function ajustarAlturaIframe() {
       const container = document.getElementById("painel-simulacoes");
       try {
         const resposta = await fetch(GIST_URL + "?t=" + Date.now());
-        const gist = await resposta.json();
+        if (!resposta.ok) throw new Error("HTTP " + resposta.status);
 
+        const gist = await resposta.json();
         let linhasHTML = "";
         let atualizacoes = [];
 
@@ -180,17 +117,29 @@ function ajustarAlturaIframe() {
             </thead>
             <tbody>${linhasHTML}</tbody>
           </table>
-          <div class="rodape">Última sincronização: ${atualizacoes.join(" | ")}</div>
+          <div class="rodape" id="status-rodape">Última sincronização: ${atualizacoes.join(" | ")}</div>
         `;
+        tabelaJaCarregada = true;
         ajustarAlturaIframe();
       } catch (erro) {
-        container.innerHTML = "<p>⚠️ Erro ao carregar os dados em tempo real do GitHub.</p>";
-        ajustarAlturaIframe();
+        if (!tabelaJaCarregada) {
+          container.innerHTML = "<p>⚠️ Erro ao carregar os dados em tempo real do GitHub. Tentando novamente...</p>";
+          ajustarAlturaIframe();
+        } else {
+          const rodape = document.getElementById("status-rodape");
+          if (rodape && !rodape.textContent.includes("reconectando")) {
+            rodape.textContent += " (⚠️ oscilação de rede — reconectando...)";
+          }
+        }
       }
     }
 
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        setTimeout(atualizarTabela, 2000);
+      }
+    });
+
     atualizarTabela();
-    setInterval(atualizarTabela, 60000);
+    setInterval(atualizarTabela, 120000);
   </script>
-</body>
-</html>
