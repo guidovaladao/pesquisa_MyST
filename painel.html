@@ -1,6 +1,7 @@
 <script>
     const GIST_ID = "a45e291c4d0c01a3a9ee9de59a36f7a5";
     const GIST_URL = "https://api.github.com/gists/" + GIST_ID;
+    const CACHE_KEY = "painel_gisc_cache";
     let tabelaJaCarregada = false;
 
     function sincronizarTema() {
@@ -31,7 +32,10 @@
       const iframe = window.frameElement;
       if (!iframe) return;
 
-      const altura = document.body.scrollHeight + 16;
+      const alturaConteudo = document.body.scrollHeight;
+      if (alturaConteudo < 40) return; // Evita colapsar o iframe antes da tabela renderizar
+
+      const altura = alturaConteudo + 16;
       iframe.style.display = "block";
       iframe.style.height = altura + "px";
       iframe.setAttribute("height", altura);
@@ -51,6 +55,73 @@
       } catch (e) {}
     }
 
+    function renderizarGist(gist) {
+      const container = document.getElementById("painel-simulacoes");
+      let linhasHTML = "";
+      let atualizacoes = [];
+
+      const arquivos = Object.keys(gist.files).sort();
+
+      for (const nomeArquivo of arquivos) {
+        if (!nomeArquivo.startsWith("status_") || !nomeArquivo.endsWith(".json")) continue;
+
+        const dados = JSON.parse(gist.files[nomeArquivo].content);
+        atualizacoes.push(dados.maquina + ": " + dados.ultima_atualizacao);
+
+        const seedsOrdenadas = Object.keys(dados.simulacoes).sort((a, b) => parseInt(a) - parseInt(b));
+
+        for (const seed of seedsOrdenadas) {
+          const info = dados.simulacoes[seed];
+          let badgeEstado = "⚪ Aguardando";
+          let detalhes = "-";
+
+          if (info.status === "Rodando") {
+            badgeEstado = "🟢 Rodando";
+            detalhes = `<code>${info.executavel}</code> &bull; Tempo: ${info.tempo_decorrido} &bull; CPU: ${info.cpu}`;
+          } else if (info.status === "Concluído") {
+            badgeEstado = "✅ Concluído";
+            detalhes = info.resultado;
+          } else if (info.status === "Aguardando") {
+            detalhes = info.executavel ? `<code>${info.executavel}</code> &bull; ${info.tempo_decorrido}` : "-";
+          }
+
+          linhasHTML += `
+            <tr>
+              <td>${dados.ilha}</td>
+              <td><code>${seed}</code></td>
+              <td>${dados.maquina}</td>
+              <td>${badgeEstado}</td>
+              <td>${detalhes}</td>
+            </tr>
+          `;
+        }
+      }
+
+      if (!linhasHTML) {
+        container.innerHTML = "<p>Nenhuma simulação ativa ou concluída encontrada no momento.</p>";
+        ajustarAlturaIframe();
+        return;
+      }
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Ilha (kt fixo)</th>
+              <th>Semente</th>
+              <th>Máquina / Servidor</th>
+              <th>Estado</th>
+              <th>Detalhes / Tempo</th>
+            </tr>
+          </thead>
+          <tbody>${linhasHTML}</tbody>
+        </table>
+        <div class="rodape" id="status-rodape">Última sincronização: ${atualizacoes.join(" | ")}</div>
+      `;
+      tabelaJaCarregada = true;
+      requestAnimationFrame(ajustarAlturaIframe);
+    }
+
     async function atualizarTabela() {
       const container = document.getElementById("painel-simulacoes");
       try {
@@ -58,69 +129,8 @@
         if (!resposta.ok) throw new Error("HTTP " + resposta.status);
 
         const gist = await resposta.json();
-        let linhasHTML = "";
-        let atualizacoes = [];
-
-        const arquivos = Object.keys(gist.files).sort();
-
-        for (const nomeArquivo of arquivos) {
-          if (!nomeArquivo.startsWith("status_") || !nomeArquivo.endsWith(".json")) continue;
-
-          const dados = JSON.parse(gist.files[nomeArquivo].content);
-          atualizacoes.push(dados.maquina + ": " + dados.ultima_atualizacao);
-
-          const seedsOrdenadas = Object.keys(dados.simulacoes).sort((a, b) => parseInt(a) - parseInt(b));
-
-          for (const seed of seedsOrdenadas) {
-            const info = dados.simulacoes[seed];
-            let badgeEstado = "⚪ Aguardando";
-            let detalhes = "-";
-
-            if (info.status === "Rodando") {
-              badgeEstado = "🟢 Rodando";
-              detalhes = `<code>${info.executavel}</code> &bull; Tempo: ${info.tempo_decorrido} &bull; CPU: ${info.cpu}`;
-            } else if (info.status === "Concluído") {
-              badgeEstado = "✅ Concluído";
-              detalhes = info.resultado;
-            } else if (info.status === "Aguardando") {
-              detalhes = info.executavel ? `<code>${info.executavel}</code> &bull; ${info.tempo_decorrido}` : "-";
-            }
-
-            linhasHTML += `
-              <tr>
-                <td>${dados.ilha}</td>
-                <td><code>${seed}</code></td>
-                <td>${dados.maquina}</td>
-                <td>${badgeEstado}</td>
-                <td>${detalhes}</td>
-              </tr>
-            `;
-          }
-        }
-
-        if (!linhasHTML) {
-          container.innerHTML = "<p>Nenhuma simulação ativa ou concluída encontrada no momento.</p>";
-          ajustarAlturaIframe();
-          return;
-        }
-
-        container.innerHTML = `
-          <table>
-            <thead>
-              <tr>
-                <th>Ilha (kt fixo)</th>
-                <th>Semente</th>
-                <th>Máquina / Servidor</th>
-                <th>Estado</th>
-                <th>Detalhes / Tempo</th>
-              </tr>
-            </thead>
-            <tbody>${linhasHTML}</tbody>
-          </table>
-          <div class="rodape" id="status-rodape">Última sincronização: ${atualizacoes.join(" | ")}</div>
-        `;
-        tabelaJaCarregada = true;
-        ajustarAlturaIframe();
+        localStorage.setItem(CACHE_KEY, JSON.stringify(gist));
+        renderizarGist(gist);
       } catch (erro) {
         if (!tabelaJaCarregada) {
           container.innerHTML = "<p>⚠️ Erro ao carregar os dados em tempo real do GitHub. Tentando novamente...</p>";
@@ -133,6 +143,14 @@
         }
       }
     }
+
+    // Carrega imediatamente do cache local antes mesmo de buscar na rede
+    try {
+      const cacheSalvo = localStorage.getItem(CACHE_KEY);
+      if (cacheSalvo) {
+        renderizarGist(JSON.parse(cacheSalvo));
+      }
+    } catch (e) {}
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
