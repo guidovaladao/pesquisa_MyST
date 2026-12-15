@@ -132,6 +132,14 @@
         if (!nomeArquivo.startsWith("status_") || !nomeArquivo.endsWith(".json")) continue;
 
         const dados = JSON.parse(gist.files[nomeArquivo].content);
+
+        // Verifica se a última atualização tem mais de 5 minutos
+        const [dataStr, horaStr] = dados.ultima_atualizacao.split(" ");
+        const [dia, mes, ano] = dataStr.split("/");
+        const [hr, min, seg] = horaStr.split(":");
+        const dataAtualizacao = new Date(ano, mes - 1, dia, hr, min, seg);
+        const atrasado = (Date.now() - dataAtualizacao.getTime()) > 5 * 60 * 1000;
+        
         atualizacoes.push(dados.maquina + ": " + dados.ultima_atualizacao);
 
         const seedsOrdenadas = Object.keys(dados.simulacoes).sort((a, b) => parseInt(a) - parseInt(b));
