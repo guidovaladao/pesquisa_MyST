@@ -91,6 +91,12 @@
       });
     } catch (e) {}
 
+    function ajustarAlturaIframe() {
+      if (window.frameElement) {
+        window.frameElement.style.height = (document.body.scrollHeight + 10) + "px";
+      }
+    }
+
     async function atualizarTabela() {
       const container = document.getElementById("painel-simulacoes");
       try {
@@ -139,6 +145,7 @@
 
         if (!linhasHTML) {
           container.innerHTML = "<p>Nenhuma simulação ativa ou concluída encontrada no momento.</p>";
+          ajustarAlturaIframe();
           return;
         }
 
@@ -157,15 +164,10 @@
           </table>
           <div class="rodape">Última sincronização: ${atualizacoes.join(" | ")}</div>
         `;
-} catch (erro) {
+        ajustarAlturaIframe();
+      } catch (erro) {
         container.innerHTML = "<p>⚠️ Erro ao carregar os dados em tempo real do GitHub.</p>";
         ajustarAlturaIframe();
-      }
-    }
-
-    function ajustarAlturaIframe() {
-      if (window.frameElement) {
-        window.frameElement.style.height = (document.body.scrollHeight + 10) + "px";
       }
     }
 
