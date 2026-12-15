@@ -91,10 +91,28 @@
       });
     } catch (e) {}
 
-    function ajustarAlturaIframe() {
-      if (window.frameElement) {
-        window.frameElement.style.height = (document.body.scrollHeight + 10) + "px";
+function ajustarAlturaIframe() {
+      const iframe = window.frameElement;
+      if (!iframe) return;
+
+      const altura = document.body.scrollHeight + 16;
+      iframe.style.display = "block";
+      iframe.style.height = altura + "px";
+      iframe.setAttribute("height", altura);
+
+      let pai = iframe.parentElement;
+      for (let i = 0; i < 2 && pai; i++) {
+        if (["DIV", "P", "FIGURE"].includes(pai.tagName)) {
+          pai.style.height = "auto";
+          pai.style.minHeight = altura + "px";
+          pai.style.paddingBottom = "0";
+        }
+        pai = pai.parentElement;
       }
+
+      try {
+        window.parent.dispatchEvent(new Event("resize"));
+      } catch (e) {}
     }
 
     async function atualizarTabela() {
